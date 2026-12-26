@@ -12,9 +12,9 @@ a{color:#7b1e3b}.hidden{display:none}h2{font-size:18px;margin:18px 0 4px}
 </style></head><body>
 <header><h1>💃 oob 댄스앱</h1><p>전국 댄스파티 · 학원 · 대회 일정</p></header>
 <main>
-<section id="tab-home"><h2>다가오는 파티</h2><div id="homeList"></div><div class="ad">광고 자리</div>
+<section id="tab-home"><h2>oob.kr 최신 파티 공지</h2><div id="latestList"><div class="card">최신 공지를 불러오는 중…</div></div><h2>다가오는 파티</h2><div id="homeList"></div><div class="ad">광고 자리</div>
 <h2>바로가기</h2><div class="card"><a href="https://oob.kr">oob.kr 댄스 정보 사이트 열기</a><div class="meta">파티 공지·학원 정보 전체는 oob.kr에서 확인하세요.</div></div></section>
-<section id="tab-party" class="hidden"><h2>지역별 파티 일정</h2><div class="chips" id="regionChips"></div><div id="partyList"></div><div class="ad">광고 자리</div></section>
+<section id="tab-party" class="hidden"><h2>지역별 파티 일정</h2><div class="chips" id="regionChips"></div><div id="partyList"></div><h2>oob.kr 최신 공지 전체</h2><div id="latestList2"></div><div class="ad">광고 자리</div></section>
 <section id="tab-academy" class="hidden"><h2>댄스학원·콜라텍 찾기</h2>
 <select id="acRegion"><option value="">전국</option></select><input id="acSearch" placeholder="학원 이름 검색">
 <div id="acList"></div><div class="card"><b>전국 학원 전체 목록</b><div class="meta">oob.kr에 등록된 전국 댄스학원·콜라텍 정보를 보세요.</div><p><a href="https://dpson.cafe24.com/bbs/board.php?bo_table=map">oob.kr 학원 게시판 열기</a></p></div><div class="ad">광고 자리</div></section>
@@ -61,5 +61,18 @@ document.getElementById("acRegion").innerHTML='<option value="">전국</option>'
 document.getElementById("acSearch").oninput=render;document.getElementById("acRegion").onchange=render;
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#tabs button").forEach(x=>x.classList.remove("on"));b.classList.add("on");["home","party","academy","comp","my"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==b.dataset.t))});
 render();
+const esc=s=>String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function loadLatest(){
+ try{
+  const r=await fetch("/api/parties"); const d=await r.json();
+  if(!d.ok||!d.items.length)throw 0;
+  const html=d.items.map(x=>`<a href="${esc(x.link)}" style="text-decoration:none;color:inherit"><div class="card"><b>${esc(x.title)}</b><div class="meta">${x.when?"📅 "+esc(x.when)+"<br>":""}${x.place?"📍 "+esc(x.place)+"<br>":""}등록일 ${esc((x.date||"").slice(0,16))} · 눌러서 원문 보기</div></div></a>`).join("");
+  document.getElementById("latestList").innerHTML=html;
+  document.getElementById("latestList2").innerHTML=html;
+ }catch(e){
+  document.getElementById("latestList").innerHTML='<div class="card">최신 공지를 못 불러왔어요. 아래 일정은 그대로 볼 수 있어요.</div>';
+ }
+}
+loadLatest();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");
 </script></body></html>
