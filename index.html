@@ -9,20 +9,21 @@ nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid 
 nav button{flex:1;background:none;border:0;padding:10px 0 12px;font-size:12px;color:#777}nav button.on{color:#7b1e3b;font-weight:700}
 nav span{display:block;font-size:20px}.ad{text-align:center;color:#aaa;font-size:11px;border:1px dashed #e3c3cc;border-radius:10px;padding:8px;margin:14px 0}
 a{color:#7b1e3b}.hidden{display:none}.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns a,.btns button{border:1px solid #d9a7b5;background:#fff;color:#7b1e3b;border-radius:999px;padding:8px 14px;font-size:14px;text-decoration:none;cursor:pointer}.btns .call{background:#7b1e3b;color:#fff;font-weight:700}h2{font-size:18px;margin:18px 0 4px}
+#detail{position:fixed;inset:0;background:#fff7f9;z-index:50;overflow:auto;padding:14px;padding-bottom:90px}.back{border:0;background:none;font-size:16px;color:#7b1e3b;font-weight:700;padding:6px 0}.detailImg{width:100%;border-radius:14px;margin:10px 0}.src{font-size:12px;color:#999;text-align:center;margin-top:24px}.src a{color:#999}.clickable{cursor:pointer}
 </style></head><body>
 <header><h1>💃 oob 댄스앱</h1><p>전국 댄스파티 · 학원 · 대회 일정</p></header>
 <main>
 <section id="tab-home"><h2>oob.kr 최신 파티 공지</h2><div id="latestList"><div class="card">최신 공지를 불러오는 중…</div></div><h2>다가오는 파티</h2><div id="homeList"></div><div class="ad">광고 자리</div>
-<h2>바로가기</h2><div class="card"><a href="https://oob.kr">oob.kr 댄스 정보 사이트 열기</a><div class="meta">파티 공지·학원 정보 전체는 oob.kr에서 확인하세요.</div></div></section>
+</section>
 <section id="tab-party" class="hidden"><h2>지역별 파티 일정</h2><div class="chips" id="regionChips"></div><div id="partyList"></div><h2>oob.kr 최신 공지 전체</h2><div id="latestList2"></div><div class="ad">광고 자리</div></section>
 <section id="tab-academy" class="hidden"><h2>찾기</h2>
 <div class="chips" id="placeChips"></div>
 <select id="acRegion"><option value="">전국</option></select><input id="acSearch" placeholder="상호·주소 검색">
 <div id="acCount" class="meta"></div><div id="acList"><div class="card">불러오는 중…</div></div>
 <button id="acMore" class="chip" style="width:100%;padding:14px">50곳 더 보기</button><div class="ad">광고 자리</div></section>
-<section id="tab-comp" class="hidden"><h2>대회 일정</h2><div class="card"><b>등록된 upcoming 대회 없음</b><div class="meta">2026-12-24 확인 기준, KFD에 앞으로 열릴 대회가 등록되어 있지 않았어요. 새 일정이 나오면 여기에 올려요.</div><p><a href="https://oob.kr">oob.kr에서 대회 공지 확인</a></p></div><div class="ad">광고 자리</div></section>
+<section id="tab-comp" class="hidden"><h2>대회 일정</h2><div class="card"><b>등록된 upcoming 대회 없음</b><div class="meta">2026-12-24 확인 기준, KFD에 앞으로 열릴 대회가 등록되어 있지 않았어요. 새 일정이 나오면 여기에 올려요.</div></div><div class="ad">광고 자리</div></section>
 <section id="tab-my" class="hidden"><h2>내 관심 지역</h2><p class="meta">관심 지역을 골라두면 파티 탭에서 먼저 보여줘요. (시제품이라 실제 푸시 알림은 아직 안 돼요)</p><div class="chips" id="myChips"></div><div id="myList"></div></section>
-</main>
+</main><div id="detail" class="hidden"></div>
 <nav id="tabs">
 <button data-t="home" class="on"><span>🏠</span>홈</button><button data-t="party"><span>🎉</span>파티</button><button data-t="academy"><span>🔎</span>찾기</button><button data-t="comp"><span>🏆</span>대회</button><button data-t="my"><span>♥</span>내 관심</button>
 </nav>
@@ -39,7 +40,7 @@ const PARTIES=[
 ];
 const REGIONS=["전체","서울","부산/경남","대구/경북","충청","전라","강원","제주"];
 let region="전체",my=JSON.parse(localStorage.getItem("myRegions")||"[]");
-const card=x=>`<div class="card"><b>${x.n}</b><div class="meta">📅 ${x.d}<br>📍 ${x.p||"장소 oob.kr 공지 확인"}${x.t?`<br>☎ ${x.t}`:""}</div></div>`;
+const card=(x,i)=>`<div class="card clickable" onclick="openStatic(${PARTIES.indexOf(x)})"><b>${x.n}</b><div class="meta">📅 ${x.d}<br>📍 ${x.p||"장소 공지 확인"}${x.t?`<br>☎ ${x.t}`:""}<br>눌러서 자세히 보기</div></div>`;
 function render(){
  document.getElementById("homeList").innerHTML=PARTIES.slice(0,4).map(card).join("");
  document.getElementById("regionChips").innerHTML=REGIONS.map(r=>`<button class="chip ${r===region?"on":""}" onclick="region='${r}';render()">${r}</button>`).join("");
@@ -57,7 +58,8 @@ async function loadLatest(){
  try{
   const r=await fetch("/api/parties"); const d=await r.json();
   if(!d.ok||!d.items.length)throw 0;
-  const html=d.items.map(x=>`<a href="${esc(x.link)}" style="text-decoration:none;color:inherit"><div class="card"><b>${esc(x.title)}</b><div class="meta">${x.when?"📅 "+esc(x.when)+"<br>":""}${x.place?"📍 "+esc(x.place)+"<br>":""}등록일 ${esc((x.date||"").slice(0,16))} · 눌러서 원문 보기</div></div></a>`).join("");
+  window.latestItems=d.items;
+  const html=d.items.map((x,i)=>`<div class="card clickable" onclick="openParty(${i})"><b>${esc(x.title)}</b><div class="meta">${x.when?"📅 "+esc(x.when)+"<br>":""}${x.place?"📍 "+esc(x.place)+"<br>":""}등록일 ${esc((x.date||"").slice(0,16))} · 눌러서 자세히 보기</div></div>`).join("");
   document.getElementById("latestList").innerHTML=html;
   document.getElementById("latestList2").innerHTML=html;
  }catch(e){
@@ -73,7 +75,7 @@ document.getElementById("acRegion").innerHTML='<option value="">전국</option>'
 function placeCard(x){
  const map="https://map.naver.com/p/search/"+encodeURIComponent((x.title||"")+" "+(x.address||""));
  const call=x.phone?`<a class="call" href="tel:${esc(x.phone.replace(/[^0-9+]/g,""))}">☎ ${esc(x.phone)}</a>`:`<button class="call" onclick="loadPhone(this,${x.id})">☎ 전화번호 보기</button>`;
- return `<div class="card"><b>${esc(x.title)}</b><div class="meta">${x.address?"📍 "+esc(x.address):"주소 원문에 없음"}</div><div class="btns">${call}<a href="${map}" target="_blank">네이버 지도</a>${x.homepage?`<a href="${esc(x.homepage)}" target="_blank">홈페이지</a>`:""}<a href="${esc(x.url)}" target="_blank">oob.kr 원문</a></div></div>`;
+ return `<div class="card"><div class="clickable" onclick="openPlace(${x.id})"><b>${esc(x.title)}</b><div class="meta">${x.address?"📍 "+esc(x.address):"주소 원문에 없음"}<br>눌러서 자세히 보기</div></div><div class="btns">${call}<a href="${map}" target="_blank">네이버 지도</a></div></div>`;
 }
 async function loadPhone(btn,id){
  btn.textContent="찾는 중…";
@@ -98,5 +100,23 @@ document.getElementById("acSearch").oninput=()=>{pShown=50;renderPlaces();};
 document.getElementById("acRegion").onchange=()=>{pShown=50;renderPlaces();};
 document.getElementById("acMore").onclick=()=>{pShown+=50;renderPlaces();};
 setType("academy");
+
+function showDetail(html){const d=document.getElementById("detail");d.innerHTML='<button class="back" onclick="closeDetail()">← 뒤로</button>'+html;d.classList.remove("hidden");d.scrollTop=0;}
+function closeDetail(){document.getElementById("detail").classList.add("hidden");}
+function srcLink(url){return url?`<div class="src">정보 출처: <a href="${esc(url)}" target="_blank">oob.kr 원문</a></div>`:"";}
+function openStatic(i){const x=PARTIES[i];const map="https://map.naver.com/p/search/"+encodeURIComponent(x.p||x.n);
+ showDetail(`<h2>${esc(x.n)}</h2><div class="card"><div class="meta">📅 ${esc(x.d)}<br>📍 ${esc(x.p||"장소 공지 확인")}${x.t?`<br>☎ ${esc(x.t)}`:""}</div><div class="btns">${x.t?`<a class="call" href="tel:${x.t.replace(/[^0-9+]/g,"")}">☎ 전화 걸기</a>`:""}<a href="${map}" target="_blank">네이버 지도</a></div></div>`);}
+async function openParty(i){const x=window.latestItems[i];const id=(x.link.match(/wr_id=(\d+)/)||[])[1];
+ showDetail(`<h2>${esc(x.title)}</h2><div class="card"><div class="meta">${x.when?"📅 "+esc(x.when)+"<br>":""}${x.place?"📍 "+esc(x.place):""}</div><div class="meta" id="dBody">자세한 정보 불러오는 중…</div></div>${srcLink(x.link)}`);
+ if(id)try{const d=await(await fetch("/api/detail?board=notice1&id="+id)).json();
+  const tel=(d.contact||"").match(/0\d{1,2}[- ]?\d{3,4}[- ]?\d{4}/);
+  document.getElementById("dBody").innerHTML=`${d.fee?"🎟 회비: "+esc(d.fee)+"<br>":""}${d.contact?"☎ 문의: "+esc(d.contact)+"<br>":""}<br>${esc(d.description||"")}<div class="btns">${tel?`<a class="call" href="tel:${tel[0].replace(/[^0-9+]/g,"")}">☎ 전화 걸기</a>`:""}<a href="https://map.naver.com/p/search/${encodeURIComponent(d.place||x.place||x.title)}" target="_blank">네이버 지도</a></div>`;
+ }catch(e){document.getElementById("dBody").textContent="자세한 정보를 못 불러왔어요.";}}
+async function openPlace(id){const x=pItems.find(y=>y.id===id)||{};const map="https://map.naver.com/p/search/"+encodeURIComponent((x.title||"")+" "+(x.address||""));
+ showDetail(`<h2>${esc(x.title)}</h2><div class="card"><div class="meta">${x.address?"📍 "+esc(x.address):"주소 원문에 없음"}</div><div class="meta" id="dBody">소개 불러오는 중…</div><div class="btns" id="dBtns"><a href="${map}" target="_blank">네이버 지도</a>${x.homepage?`<a href="${esc(x.homepage)}" target="_blank">홈페이지</a>`:""}</div></div>${srcLink(x.url)}`);
+ try{const d=await(await fetch("/api/detail?board=map&id="+id)).json();
+  document.getElementById("dBody").innerHTML=`${d.image?`<img class="detailImg" src="${esc(d.image)}">`:""}${esc(d.description||"소개 내용이 없어요.")}`;
+  if(d.phone)document.getElementById("dBtns").insertAdjacentHTML("afterbegin",`<a class="call" href="tel:${d.phone.replace(/[^0-9+]/g,"")}">☎ ${esc(d.phone)} 전화 걸기</a>`);
+ }catch(e){document.getElementById("dBody").textContent="소개를 못 불러왔어요.";}}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js");
 </script></body></html>

@@ -44,9 +44,23 @@ async function phone(id){
   await cache.put(key,res.clone()); return res;
  }catch(e){return Response.json({ok:false,phone:""})}
 }
+async function detail(board,id){
+ if(!["map","notice1","competition"].includes(board)||!/^\d+$/.test(id))return Response.json({ok:false},{status:400});
+ const cache=caches.default,key=new Request("https://cache/oob-detail-"+board+"-"+id);
+ const hit=await cache.match(key); if(hit)return hit;
+ try{
+  const r=await fetch("https://oob.kr/ds/bbs/board.php?bo_table="+board+"&wr_id="+id,{headers:{"user-agent":"Mozilla/5.0 oob-dance-app/1.0"},cf:{cacheTtl:3600,cacheEverything:true}});
+  const h=await r.text();
+  const g=re=>{const m=h.match(re);return m?unesc(m[1].replace(/\\u([0-9a-f]{4})/gi,(a,c)=>String.fromCharCode(parseInt(c,16)))).trim():""};
+  const desc=g(/"description"\s*:\s*"([^"]+)"/);
+  const res=Response.json({ok:true,description:desc,phone:g(/"telephone"\s*:\s*"([^"]+)"/),image:g(/property="og:image" content="([^"]+)"/),when:pick(desc,"일시"),place:pick(desc,"장소"),fee:pick(desc,"회비")||pick(desc,"입장료"),contact:pick(desc,"문의")},{headers:{"cache-control":"public,max-age=3600"}});
+  await cache.put(key,res.clone()); return res;
+ }catch(e){return Response.json({ok:false})}
+}
 export default{async fetch(req,env){const u=new URL(req.url);
 if(u.pathname==="/api/parties")return parties();
 if(u.pathname==="/api/places")return places(u.searchParams.get("type")||"academy");
+if(u.pathname==="/api/detail")return detail(u.searchParams.get("board")||"",u.searchParams.get("id")||"");
 if(u.pathname==="/api/phone")return phone(u.searchParams.get("id")||"");
 if(u.pathname==="/manifest.json")return Response.json({name:"oob 댄스앱",short_name:"댄스앱",start_url:"/",display:"standalone",background_color:"#fff7f9",theme_color:"#7b1e3b",icons:[{src:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💃</text></svg>",sizes:"any",type:"image/svg+xml"}]});
 if(u.pathname==="/sw.js")return new Response("self.addEventListener('fetch',e=>{})",{headers:{"content-type":"text/javascript"}});
